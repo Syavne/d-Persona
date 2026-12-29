@@ -9,8 +9,9 @@ FROM rust:1-bookworm AS builder
 
 ARG TARGETARCH
 
-# The default FROM platform is TARGETPLATFORM. Build each target natively
-# (QEMU on x86_64 runners), so apt and musl-gcc match TARGETARCH.
+# The default FROM platform is TARGETPLATFORM. Build each target on its
+# matching runner (native in CI, QEMU for local cross-builds), so apt and
+# musl-gcc match TARGETARCH.
 # aws-lc-sys (via rustls) builds C with cmake; musl-gcc links the static target.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates cmake musl-tools \
