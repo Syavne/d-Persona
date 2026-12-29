@@ -35,19 +35,42 @@ pub const MAX_SESSION_BYTES: usize = 32 * 1024 * 1024;
 /// one clock tick.
 static TEMP_NONCE: AtomicU32 = AtomicU32::new(0);
 
+/// Fixed character order for the single-character redaction fallback.
+const REDACTION_FALLBACK_ORDER: &str =
+    "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789*#[]-_.:/|!@$%^&()+=?<>~`'{};";
+
 /// Choose a placeholder that cannot itself contain `secret`, so a short or unusual key
-/// cannot survive inside the replacement text.
+/// cannot survive inside the replacement text. A candidate is accepted only when neither
+/// its first nor its last character occurs in `secret`: a replacement boundary could
+/// otherwise re-form the secret from the character beside the marker. The fallback scans
+/// a fixed character order for a single character absent from `secret` (readable ASCII
+/// first, then every Unicode scalar), so it cannot appear inside a secret re-formed across
+/// either boundary; only a secret holding every Unicode scalar leaves no absent character,
+/// where a total return beats panicking while saving a session.
 fn redaction_marker(secret: &str) -> String {
     for candidate in ["[redacted]", "[hidden]", "***", "###", "-----"] {
-        if !candidate.contains(secret) {
+        let boundary_safe = candidate
+            .chars()
+            .next()
+            .zip(candidate.chars().next_back())
+            .is_some_and(|(first, last)| !secret.contains(first) && !secret.contains(last));
+        if boundary_safe && !candidate.contains(secret) {
             return candidate.to_string();
         }
     }
-    if secret.chars().count() > 1 {
-        "*".to_string()
-    } else {
-        (if secret.starts_with('*') { '#' } else { '*' }).to_string()
+    if let Some(marker) = REDACTION_FALLBACK_ORDER
+        .chars()
+        .find(|c| !secret.contains(*c))
+    {
+        return marker.to_string();
     }
+    // The scan covers every Unicode scalar value, a fixed order over all characters.
+    // Reaching this arm requires a secret containing every scalar value, where no absent
+    // character exists; a total return beats panicking while saving a session.
+    (0..=u32::from(char::MAX))
+        .filter_map(char::from_u32)
+        .find(|c| !secret.contains(*c))
+        .map_or_else(|| "*".to_string(), |c| c.to_string())
 }
 
 /// The v1 session file: a version tag and the committed messages in order.
@@ -724,6 +747,95 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn redaction_marker_cannot_reform_the_secret_at_a_boundary() {
+        let mut failures = Vec::new();
+        for (secret, content) in [
+            ("]a", "x]aa"),
+            ("a[", "aa["),
+            ("a]", "a]a]"),
+            ("]]", "x]]]]"),
+            ("]", "]]word"),
+            ("]*#-x", "key ]*#-x end"),
+        ] {
+            let marker = redaction_marker(secret);
+            if marker.contains(secret) {
+                failures.push(format!("marker {marker:?} contains secret {secret:?}"));
+            }
+            if let (Some(first), Some(last)) = (marker.chars().next(), marker.chars().next_back()) {
+                if secret.contains(first) {
+                    failures.push(format!(
+                        "marker {marker:?} starts with a character from {secret:?}"
+                    ));
+                }
+                if secret.contains(last) {
+                    failures.push(format!(
+                        "marker {marker:?} ends with a character from {secret:?}"
+                    ));
+                }
+            }
+
+            let message = Message {
+                role: Role::Agent,
+                content: content.to_string(),
+                parts: vec![
+                    Part::Reasoning {
+                        text: format!("think {content}"),
+                    },
+                    Part::ToolCall {
+                        id: format!("id-{content}"),
+                        name: format!("tool-{content}"),
+                        arguments: format!("{{\"key\":\"{content}\"}}"),
+                    },
+                ],
+            };
+            let captured = SessionMessage::capture_redacted(&message, Some(content), secret);
+            if captured.content.contains(secret) {
+                failures.push(format!(
+                    "content re-formed {secret:?}: {}",
+                    captured.content
+                ));
+            }
+            if captured
+                .label
+                .as_deref()
+                .unwrap_or_default()
+                .contains(secret)
+            {
+                failures.push(format!("label re-formed {secret:?}"));
+            }
+            for part in &captured.parts {
+                match part {
+                    Part::Reasoning { text } => {
+                        if text.contains(secret) {
+                            failures.push(format!("reasoning re-formed {secret:?}: {text}"));
+                        }
+                    }
+                    Part::ToolCall {
+                        id,
+                        name,
+                        arguments,
+                    } => {
+                        if id.contains(secret) {
+                            failures.push(format!("id re-formed {secret:?}: {id}"));
+                        }
+                        if name.contains(secret) {
+                            failures.push(format!("name re-formed {secret:?}: {name}"));
+                        }
+                        if arguments.contains(secret) {
+                            failures.push(format!("arguments re-formed {secret:?}: {arguments}"));
+                        }
+                    }
+                }
+            }
+        }
+        assert!(
+            failures.is_empty(),
+            "redaction boundary failures:\n{}",
+            failures.join("\n")
+        );
     }
 
     #[test]

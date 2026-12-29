@@ -755,8 +755,10 @@ impl fmt::Debug for ConfigScreen {
         }
         f.debug_struct("ConfigScreen")
             .field("values", &values)
+            .field("carets", &self.carets)
             .field("selected", &self.selected)
             .field("key_fresh", &self.key_fresh)
+            .field("shows_name_row", &self.shows_name_row)
             .field("error", &self.error)
             .finish()
     }
@@ -1835,6 +1837,35 @@ mod tests {
         let rendered = format!("{screen:?}");
         assert!(!rendered.contains("sk-secret-token"), "{rendered}");
         assert!(rendered.contains("<redacted>"), "{rendered}");
+    }
+
+    #[test]
+    fn config_screen_debug_reports_every_field_and_never_the_key() {
+        let config = Config {
+            api_key: "sk-debug-secret".to_string(),
+            ..Config::default()
+        };
+        let rendered = format!("{:?}", ConfigScreen::new(&config));
+        for field in [
+            "values",
+            "carets",
+            "selected",
+            "key_fresh",
+            "shows_name_row",
+            "error",
+        ] {
+            assert!(
+                rendered.contains(field),
+                "Debug output omits {field}: {rendered}"
+            );
+        }
+        assert!(rendered.contains("shows_name_row: true"), "{rendered}");
+        assert!(!rendered.contains("sk-debug-secret"), "{rendered}");
+        assert!(rendered.contains("<redacted>"), "{rendered}");
+
+        let hidden = format!("{:?}", ConfigScreen::new(&config).hide_name_row());
+        assert!(hidden.contains("shows_name_row: false"), "{hidden}");
+        assert!(!hidden.contains("sk-debug-secret"), "{hidden}");
     }
 
     #[test]

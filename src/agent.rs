@@ -476,7 +476,11 @@ fn keep_ends(text: &str, room: usize) -> (usize, usize) {
 /// One turn's body shrunk to `allowance` tokens: opening and closing kept, middle
 /// replaced by [`omitted_marker`]. The room is cut until the estimate agrees, because the
 /// marker itself costs tokens and the estimate counts four characters to a token — so the
-/// allowance is a bound that holds, not one that is merely intended.
+/// allowance bound holds for every allowance of at least `MARKER_ROOM` tokens. Below
+/// that, boxing stops at the marker alone and the result can exceed the allowance. Both
+/// callers rely on the bound for a body already over its allowance: `box_oversize` boxes
+/// with at least `MIN_BOX_ALLOWANCE` (64), while `trim_oversized_request` re-checks the
+/// whole request and rejects the trim when it still exceeds its limit.
 #[must_use]
 fn box_body(body: &str, allowance: usize) -> String {
     box_body_with_omission(body, allowance).0
@@ -1828,14 +1832,15 @@ fn delta_reasoning(delta: &SseDelta) -> Option<String> {
 }
 
 /// One streamed `tool_calls` fragment as a chunk: the call's `index` ties fragments
-/// of the same call together. An entry that is not an object, or whose `function`
-/// is present but not an object, is malformed and reported as `None`.
+/// of the same call together. An entry that is not an object, whose `function` is
+/// present but not an object, or whose `index` does not fit in `usize` is malformed and
+/// reported as `None`; an absent or non-numeric `index` keeps the default of zero.
 fn tool_call_chunk(value: &serde_json::Value) -> Option<AgentChunk> {
     let object = value.as_object()?;
-    let index = object
-        .get("index")
-        .and_then(serde_json::Value::as_u64)
-        .unwrap_or(0) as usize;
+    let index = match object.get("index").and_then(serde_json::Value::as_u64) {
+        Some(raw) => usize::try_from(raw).ok()?,
+        None => 0,
+    };
     let id = object
         .get("id")
         .and_then(serde_json::Value::as_str)
@@ -2481,6 +2486,28 @@ mod tests {
             estimate_text_tokens(&boxed) <= 300,
             "the allowance is a bound that holds, marker included"
         );
+    }
+
+    #[test]
+    fn boxing_a_turn_over_its_allowance_never_grows_it() {
+        let bodies = std::iter::once("a".repeat(400))
+            .chain((68usize..=120).map(|len| "a".repeat(len)))
+            .chain((16usize..=80).map(|len| "漢".repeat(len)));
+        for body in bodies {
+            let before = estimate_text_tokens(&body);
+            for allowance in MARKER_ROOM..before {
+                let boxed = box_body(&body, allowance);
+                let after = estimate_text_tokens(&boxed);
+                assert!(
+                    after <= allowance,
+                    "allowance {allowance}, original {before}: boxed estimate {after} exceeds it"
+                );
+                assert!(
+                    after < before,
+                    "allowance {allowance}, original {before}: boxed estimate {after} did not shrink"
+                );
+            }
+        }
     }
 
     #[test]

@@ -2074,13 +2074,10 @@ impl App {
     #[must_use]
     pub fn budget_tokens(&self) -> (usize, bool) {
         let estimate = estimate_conversation_tokens(&self.messages);
-        match self.prompt_anchor {
-            Some(anchor) => (
-                prompt_cost(&self.messages, Some(anchor)),
-                anchor.estimated == estimate,
-            ),
-            None => (estimate, false),
-        }
+        let measured = self
+            .prompt_anchor
+            .is_some_and(|anchor| anchor.estimated == estimate);
+        (anchored_cost(self.prompt_anchor, estimate), measured)
     }
 
     /// Lines moved per PageUp/PageDown: half the viewport, never zero.
@@ -2378,22 +2375,28 @@ pub struct PromptAnchor {
     estimated: usize,
 }
 
-/// The prompt the next request over `history` is expected to cost: the endpoint's own count
-/// plus the estimate of whatever was appended after it. With no anchor — the echo
-/// placeholder, a server that omits `usage`, a conversation not sent yet — it is the plain
-/// estimate, which counts turns and nothing else.
+/// Price an already-computed `estimate` against `anchor`: the endpoint's measured prompt
+/// plus only the turns added since, or the plain estimate with no measurement.
 #[must_use]
-pub fn prompt_cost(history: &[Message], anchor: Option<PromptAnchor>) -> usize {
-    let now = estimate_conversation_tokens(history);
+fn anchored_cost(anchor: Option<PromptAnchor>, estimate: usize) -> usize {
     match anchor {
         // Turns removed since the measurement (a failed send taken back out of the
         // history) price at the measurement alone: over-counting is the safe direction.
         // A server that reports an absurd count must not overflow the budget.
         Some(anchor) => anchor
             .measured
-            .saturating_add(now.saturating_sub(anchor.estimated)),
-        None => now,
+            .saturating_add(estimate.saturating_sub(anchor.estimated)),
+        None => estimate,
     }
+}
+
+/// The prompt the next request over `history` is expected to cost: the endpoint's own count
+/// plus the estimate of whatever was appended after it. With no anchor — the echo
+/// placeholder, a server that omits `usage`, a conversation not sent yet — it is the plain
+/// estimate, which counts turns and nothing else.
+#[must_use]
+pub fn prompt_cost(history: &[Message], anchor: Option<PromptAnchor>) -> usize {
+    anchored_cost(anchor, estimate_conversation_tokens(history))
 }
 
 /// Rough token count for a streamed reply: the same estimate as

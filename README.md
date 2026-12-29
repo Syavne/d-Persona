@@ -26,7 +26,9 @@ cargo run
 ## Docker
 
 Images are published to `ghcr.io/syavne/d-persona` on every push to `master`
-(`latest` and a short commit tag) and on `v*` tags (semver tags):
+(`latest` and a short commit tag) and on `v*` tags (semver tags). Each tag is a
+multi-architecture manifest for `linux/amd64` and `linux/arm64`; Docker selects
+the matching image for the host:
 
 ```sh
 docker run --rm -it \

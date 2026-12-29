@@ -7,11 +7,19 @@
 # /home/app/characters or set DP_CHARACTERS_DIR instead.
 FROM rust:1-bookworm AS builder
 
+ARG TARGETARCH
+
+# The default FROM platform is TARGETPLATFORM. Build each target natively
+# (QEMU on x86_64 runners), so apt and musl-gcc match TARGETARCH.
 # aws-lc-sys (via rustls) builds C with cmake; musl-gcc links the static target.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates cmake musl-tools \
     && rm -rf /var/lib/apt/lists/* \
-    && rustup target add x86_64-unknown-linux-musl
+    && case "$TARGETARCH" in \
+         amd64) rustup target add x86_64-unknown-linux-musl ;; \
+         arm64) rustup target add aarch64-unknown-linux-musl ;; \
+         *) echo "Unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+       esac
 
 WORKDIR /build
 
@@ -22,17 +30,26 @@ WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
 RUN mkdir src \
     && printf 'fn main() {}\n' > src/main.rs \
-    && CC_x86_64_unknown_linux_musl=musl-gcc \
-       cargo build --release --target x86_64-unknown-linux-musl --locked
+    && case "$TARGETARCH" in \
+         amd64) rust_target=x86_64-unknown-linux-musl; cc_env=CC_x86_64_unknown_linux_musl ;; \
+         arm64) rust_target=aarch64-unknown-linux-musl; cc_env=CC_aarch64_unknown_linux_musl ;; \
+         *) echo "Unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+       esac \
+    && env "$cc_env=musl-gcc" cargo build --release --target "$rust_target" --locked
 
 # COPY preserves the source mtimes from the checkout, which can be older than
 # the stub build above; touch the sources so Cargo always recompiles the crate
 # (the compiled dependency graph stays cached).
 COPY src ./src
 RUN touch src/*.rs \
-    && CC_x86_64_unknown_linux_musl=musl-gcc \
-       cargo build --release --target x86_64-unknown-linux-musl --locked \
-    && mkdir -p /home/app \
+    && case "$TARGETARCH" in \
+         amd64) rust_target=x86_64-unknown-linux-musl; cc_env=CC_x86_64_unknown_linux_musl ;; \
+         arm64) rust_target=aarch64-unknown-linux-musl; cc_env=CC_aarch64_unknown_linux_musl ;; \
+         *) echo "Unsupported TARGETARCH: $TARGETARCH" >&2; exit 1 ;; \
+       esac \
+    && env "$cc_env=musl-gcc" cargo build --release --target "$rust_target" --locked \
+    && mkdir -p /home/app /out \
+    && cp "/build/target/$rust_target/release/d-persona" /out/d-persona \
     && chown 10001:10001 /home/app
 
 FROM scratch AS runtime
@@ -41,7 +58,7 @@ FROM scratch AS runtime
 # verification, which reads native certs (SSL_CERT_FILE, or the usual path).
 COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=builder --chown=10001:10001 /home/app /home/app
-COPY --from=builder /build/target/x86_64-unknown-linux-musl/release/d-persona /usr/local/bin/d-persona
+COPY --from=builder /out/d-persona /usr/local/bin/d-persona
 
 USER 10001:10001
 WORKDIR /home/app
