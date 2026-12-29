@@ -1,11 +1,17 @@
 # syntax=docker/dockerfile:1
 
-# Two stages: compile the release binary, then carry only the binary, CA roots
-# for HTTPS endpoints (the crate uses rustls + platform/native certs), and a
-# non-root user. Character cards are personal and git-ignored, so they are
-# never baked in; mount a directory at /home/app/characters or set
-# DP_CHARACTERS_DIR instead.
+# Two stages: compile a statically linked musl binary, then copy it and the CA
+# bundle into an empty scratch image. The runtime has no shell, no package
+# manager, and no other OS userland. Character cards are personal and
+# git-ignored, so they are never baked in; mount a directory at
+# /home/app/characters or set DP_CHARACTERS_DIR instead.
 FROM rust:1-bookworm AS builder
+
+# aws-lc-sys (via rustls) builds C with cmake; musl-gcc links the static target.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates cmake musl-tools \
+    && rm -rf /var/lib/apt/lists/* \
+    && rustup target add x86_64-unknown-linux-musl
 
 WORKDIR /build
 
@@ -15,29 +21,33 @@ WORKDIR /build
 # `channel = "stable"` would make rustup download another one during the build.
 COPY Cargo.toml Cargo.lock ./
 RUN mkdir src \
-    && printf '#![allow(unused_crate_dependencies)]\nfn main() {}\n' > src/main.rs \
-    && cargo build --release --locked
+    && printf 'fn main() {}\n' > src/main.rs \
+    && CC_x86_64_unknown_linux_musl=musl-gcc \
+       cargo build --release --target x86_64-unknown-linux-musl --locked
 
 # COPY preserves the source mtimes from the checkout, which can be older than
 # the stub build above; touch the sources so Cargo always recompiles the crate
 # (the compiled dependency graph stays cached).
 COPY src ./src
 RUN touch src/*.rs \
-    && cargo build --release --locked
+    && CC_x86_64_unknown_linux_musl=musl-gcc \
+       cargo build --release --target x86_64-unknown-linux-musl --locked \
+    && mkdir -p /home/app \
+    && chown 10001:10001 /home/app
 
-FROM debian:bookworm-slim AS runtime
+FROM scratch AS runtime
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
-    && rm -rf /var/lib/apt/lists/* \
-    && useradd --create-home --uid 10001 --user-group app
+# Only the CA bundle is needed at runtime: the crate uses rustls with platform
+# verification, which reads native certs (SSL_CERT_FILE, or the usual path).
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=builder --chown=10001:10001 /home/app /home/app
+COPY --from=builder /build/target/x86_64-unknown-linux-musl/release/d-persona /usr/local/bin/d-persona
 
-COPY --from=builder /build/target/release/d-persona /usr/local/bin/d-persona
-
-USER app
+USER 10001:10001
 WORKDIR /home/app
 ENV LANG=C.UTF-8
+ENV SSL_CERT_FILE=/etc/ssl/certs/ca-certificates.crt
 
 # Runs interactively: stdin must be a TTY (`docker run -it`), because the app
 # reads keys with crossterm and exits when stdin is not a terminal.
-ENTRYPOINT ["d-persona"]
+ENTRYPOINT ["/usr/local/bin/d-persona"]

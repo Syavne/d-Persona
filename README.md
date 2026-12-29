@@ -34,11 +34,12 @@ docker run --rm -it \
   ghcr.io/syavne/d-persona:latest
 ```
 
-`-it` is required: the app reads keys from a terminal and exits without one.
-The image carries no character cards — mount the directory as above or set
-`DP_CHARACTERS_DIR`. All `DP_*` settings work as environment variables (`-e`).
-`DP_SESSION_FILE` and `DP_EXPORT_FILE` need a writable mount, and files are
-written by UID `10001`.
+The image is a statically linked musl binary on a `scratch` base (about 10 MB),
+with only the CA bundle beside it. `-it` is required: the app reads keys from a
+terminal and exits without one. The image carries no character cards — mount
+the directory as above or set `DP_CHARACTERS_DIR`. All `DP_*` settings work as
+environment variables (`-e`). `DP_SESSION_FILE` and `DP_EXPORT_FILE` need a
+writable mount, and files are written by UID `10001`.
 
 ## Configuration
 
