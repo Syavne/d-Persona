@@ -1,0 +1,34 @@
+---
+source: src/ui.rs
+expression: "screen_text(&app, 100, 30)"
+---
+┌d-pe┌ ayuda ─────────────────────────────────────────────────────────────────────────────────┐────┐
+│    │General                                                                                 │    │
+│    │F1                           Abre esta ayuda; Esc o F1 la cierra.                       │    │
+│    │F2                           Abre la pantalla de configuración.                         │    │
+│    │F3                           Abre el selector de personajes, si hay una carpeta de      │    │
+│    │                             personajes.                                                │    │
+│    │F4                           Muestra el personaje en juego, si hay uno.                 │    │
+│    │Ctrl-C                       Sale de la aplicación.                                     │    │
+│    │Ctrl-X                       Detiene la respuesta en curso; el texto ya mostrado se     │    │
+│    │                             queda.                                                     │    │
+│    │Ctrl-E                       Exporta la conversación a la ruta de exportación Markdown; │    │
+│    │                             aparece un aviso cuando no está fijada.                    │    │
+│    │                                                                                        │    │
+│    │Chat                                                                                    │    │
+│    │Enter                        Envía el mensaje; la entrada vacía se ignora. Un mensaje   │    │
+│    │                             enviado mientras llega una respuesta espera su turno.      │    │
+│    │Ctrl-J / Shift-Enter         Inserta una nueva línea; Ctrl-J funciona en cualquier      │    │
+│    │                             terminal.                                                  │    │
+│    │Esc                          Limpia la línea de entrada.                                │    │
+│    │Backspace                    Borra antes del cursor del compositor.                     │    │
+│    │Left / Right                 Mueve el cursor del compositor.                            │    │
+│    │Paste                        Inserta el pegado con corchetes literalmente en el cursor; │    │
+│    │                             normaliza los saltos de línea.                             │    │
+│    │Up / Down                    Desplaza el historial una línea. La rueda del ratón hace lo│    │
+│    │                             mismo.                                                     │    │
+└────└ ↑↓ línea · PgUp/PgDn página · Home arriba · Esc cierra ────────────────────────────────┘────┘
+╭Escribe un mensaje, Enter envía. Ctrl-J: nueva línea. Ctrl-C sale.────────────────────────────────╮
+│                                                                                                  │
+╰Esc limpia la entrada─────────────────────────────────────────────────────────────────────────────╯
+<F1> ayuda                                                       N/A · avg N/A · cache N/A · tok N/A

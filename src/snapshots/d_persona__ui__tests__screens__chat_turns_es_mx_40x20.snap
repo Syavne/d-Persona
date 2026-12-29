@@ -1,0 +1,24 @@
+---
+source: src/ui.rs
+expression: "screen_text(&app, 40, 20)"
+---
+┌d-persona─────────────────────────────┐
+│You                                   │
+│¿Qué cocino con los cuatro huevos, la │
+│harina abierta y el limón de la       │
+│encimera?                             │
+│                                      │
+│Persona                               │
+│Primero una crema de limón: bate los  │
+│huevos con el azúcar, incorpora la    │
+│harina y por fin el jugo y la         │
+│ralladura, a fuego lento hasta que    │
+│cubra la cuchara.                     │
+│                                      │
+│                                      │
+│                                      │
+└──────────────────────────────────────┘
+╭Escribe un mensaje, Enter envía. Ctrl-╮
+│                                      │
+╰Esc limpia la entrada─────────────────╯
+     N/A · avg N/A · cache N/A · tok N/A

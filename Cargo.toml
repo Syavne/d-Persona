@@ -1,0 +1,46 @@
+[package]
+name = "d-persona"
+version = "0.1.0"
+edition = "2024"
+# Edition 2024 is the floor this crate genuinely needs; the deps' own MSRVs sit above it.
+rust-version = "1.85"
+license = "ISC"
+
+# The AGENTS.md gate, declared: bare `cargo clippy` now enforces the same set the
+# `-D warnings` form does, so forgetting the flag cannot let a lint through.
+[lints.clippy]
+correctness = { level = "deny", priority = -1 }
+suspicious = { level = "deny", priority = -1 }
+style = { level = "deny", priority = -1 }
+complexity = { level = "deny", priority = -1 }
+perf = { level = "deny", priority = -1 }
+
+[dependencies]
+base64 = "0.23"
+crossterm = { version = "0.29.0", features = ["event-stream"] }
+futures = "0.3.34"
+png = "0.18.1"
+ratatui = "0.30.2"
+reqwest = { version = "0.13.5", features = ["json", "stream"] }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.24"
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "macros", "sync"] }
+unicode-width = "0.2.3"
+
+# Whole-screen snapshots of the screens `render` composes: text and geometry, held in
+# files under src/snapshots/. Only the cell symbols are compared, never their styles —
+# the palette is ANSI-16 foreground by design (theme.rs), so a colour change must not
+# repaint a screen and call itself a regression.
+[dev-dependencies]
+insta = "1.49.0"
+
+# `panic = "abort"` is deliberately NOT set, even though the usual release profile
+# template carries it: TerminalGuard restores raw mode and the alternate screen in
+# Drop, and the event loop turns a panicked reply task into a system notice via
+# JoinError::is_panic. Both need unwinding; abort would strand the terminal.
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true

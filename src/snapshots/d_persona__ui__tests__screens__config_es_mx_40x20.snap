@@ -1,0 +1,24 @@
+---
+source: src/ui.rs
+expression: "screen_text(&app, 40, 20)"
+---
+┌ configuración ───────────────────────┐
+│ URL base              calhost:9931/v1│
+│ Modelo                Local          │
+│ Clave API                            │
+│ Flujo                 on             │
+│ Límite de contexto    0              │
+│ Tu nombre             You            │
+│ Nombre del agente     Persona        │
+│ Carpeta de personajes                │
+│ Idioma                es-MX          │
+│ Retrato               braille        │
+│ Tiempo de conexión    10000          │
+│ Tiempo de lectura     60000          │
+│ Tiempo de respuesta   300000         │
+│ Reintentos            off            │
+└ Enter aplica · Esc cancela · Tab camp┘
+╭Escribe un mensaje, Enter envía. Ctrl-╮
+│                                      │
+╰Esc limpia la entrada─────────────────╯
+     N/A · avg N/A · cache N/A · tok N/A

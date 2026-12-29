@@ -1,0 +1,34 @@
+---
+source: src/ui.rs
+expression: "screen_text(&app, 100, 30)"
+---
+┌d-pe┌ persona ───────────────────────────────────────────────────────────────────────────────┐────┐
+│syst│Character                                                                               │    │
+│char│Aria                                                                                    │    │
+│    │                                                                                        │    │
+│    │Description                                                                             │    │
+│    │A dryad of the Eldoria glade.                                                           │    │
+│    │                                                                                        │    │
+│    │Personality                                                                             │    │
+│    │warm, watchful                                                                          │    │
+│    │                                                                                        │    │
+│    │Scenario                                                                                │    │
+│    │A storm breaks over the glade.                                                          │    │
+│    │                                                                                        │    │
+│    │Scenarios                                                                               │    │
+│    │* A storm breaks over the glade.                                                        │    │
+│    │  The heart-tree is dying.                                                              │    │
+│    │                                                                                        │    │
+│    │Notes                                                                                   │    │
+│    │Never break character.                                                                  │    │
+│    │                                                                                        │    │
+│    │After the conversation                                                                  │    │
+│    │Keep each reply short: two paragraphs at most.                                          │    │
+│    │                                                                                        │    │
+│    │File                                                                                    │    │
+│    │characters/aria.json                                                                    │    │
+└────└ ↑↓ line · PgUp/PgDn page · Home top · Esc closes ──────────────────────────────────────┘────┘
+╭Type a message, Enter to send. Ctrl-J: newline. Ctrl-C to quit.───────────────────────────────────╮
+│                                                                                                  │
+╰Esc clears input──────────────────────────────────────────────────────────────────────────────────╯
+<F1> help                                                        N/A · avg N/A · cache N/A · tok N/A

@@ -1,0 +1,11 @@
+/characters
+/target
+
+# OpenCode
+/.opencode/
+
+# Oh My OpenCode
+/.omo/
+
+# insta: pending snapshot proposals, never the expectation
+*.snap.new
