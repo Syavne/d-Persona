@@ -1,0 +1,13 @@
+.git
+.github
+.codegraph
+.omo
+.gitignore
+AGENTS.md
+LICENSE.md
+README.md
+characters
+docs
+rust-toolchain.toml
+target
+*.snap.new

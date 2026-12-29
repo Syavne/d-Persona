@@ -23,6 +23,23 @@ frame whenever the configuration, characters, persona, or help screen is open.
 cargo run
 ```
 
+## Docker
+
+Images are published to `ghcr.io/syavne/d-persona` on every push to `master`
+(`latest` and a short commit tag) and on `v*` tags (semver tags):
+
+```sh
+docker run --rm -it \
+  -v "$PWD/characters:/home/app/characters:ro" \
+  ghcr.io/syavne/d-persona:latest
+```
+
+`-it` is required: the app reads keys from a terminal and exits without one.
+The image carries no character cards — mount the directory as above or set
+`DP_CHARACTERS_DIR`. All `DP_*` settings work as environment variables (`-e`).
+`DP_SESSION_FILE` and `DP_EXPORT_FILE` need a writable mount, and files are
+written by UID `10001`.
+
 ## Configuration
 
 The sixteen settings the **F2** screen edits all have defaults, so no environment variable
