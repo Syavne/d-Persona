@@ -440,33 +440,33 @@ impl Field {
                 config.language = if raw.trim().is_empty() {
                     Lang::Auto
                 } else {
-                    Lang::parse_token(raw).ok_or_else(&error)?
+                    Lang::parse_token(raw).ok_or_else(error)?
                 };
             }
             Field::Portrait => {
                 config.portrait = if raw.trim().is_empty() {
                     PortraitMode::Braille
                 } else {
-                    PortraitMode::parse_token(raw).ok_or_else(&error)?
+                    PortraitMode::parse_token(raw).ok_or_else(error)?
                 };
             }
             Field::ConnectTimeout => {
                 config.connect_timeout_ms =
-                    parse_timeout_ms(raw, DEFAULT_CONNECT_TIMEOUT_MS).ok_or_else(&error)?;
+                    parse_timeout_ms(raw, DEFAULT_CONNECT_TIMEOUT_MS).ok_or_else(error)?;
             }
             Field::ReadTimeout => {
                 config.read_timeout_ms =
-                    parse_timeout_ms(raw, DEFAULT_READ_TIMEOUT_MS).ok_or_else(&error)?;
+                    parse_timeout_ms(raw, DEFAULT_READ_TIMEOUT_MS).ok_or_else(error)?;
             }
             Field::PlainTimeout => {
                 config.plain_timeout_ms =
-                    parse_timeout_ms(raw, DEFAULT_PLAIN_TIMEOUT_MS).ok_or_else(&error)?;
+                    parse_timeout_ms(raw, DEFAULT_PLAIN_TIMEOUT_MS).ok_or_else(error)?;
             }
             Field::RetryPolicy => {
                 config.retry_policy = if raw.trim().is_empty() {
                     DEFAULT_RETRY_POLICY
                 } else {
-                    RetryPolicy::parse_token(raw).ok_or_else(&error)?
+                    RetryPolicy::parse_token(raw).ok_or_else(error)?
                 };
             }
             _ => self.apply(config, raw),
