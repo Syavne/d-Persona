@@ -2086,8 +2086,7 @@ impl App {
         (self.viewport_height / 2).max(1)
     }
 
-    /// Move the history view one display line, the step the arrows take — and the wheel,
-    /// which a terminal in the alternate screen reports as those same keys. The sentinel
+    /// Move the history view one display line, the step the arrows take. The sentinel
     /// saturates rather than wrapping, and the bottom stops at zero.
     pub fn scroll_line(&mut self, direction: Direction) {
         match direction {

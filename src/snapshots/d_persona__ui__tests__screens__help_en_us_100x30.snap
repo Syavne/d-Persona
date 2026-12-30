@@ -24,9 +24,9 @@ expression: "screen_text(&app, 100, 30)"
 │    │Left / Right                 Move the composer caret.                                   │    │
 │    │Paste                        Insert bracketed paste literally at the caret; line endings│    │
 │    │                             are normalized.                                            │    │
-│    │Up / Down                    Scroll the history one line. The mouse wheel scrolls the   │    │
-│    │                             same way.                                                  │    │
-│    │Mouse wheel                  Scroll history, help, or persona text. Hold Shift (or the  │    │
+│    │Up / Down                    Scroll the history one line.                               │    │
+│    │PgUp / PgDn                  Scroll the history half a screen.                          │    │
+│    │Home / End                   Jump to the oldest or the newest line of the history.      │    │
 └────└ ↑↓ line · PgUp/PgDn page · Home top · Esc closes ──────────────────────────────────────┘────┘
 ╭Type a message, Enter to send. Ctrl-J: newline. Ctrl-C to quit.───────────────────────────────────╮
 │                                                                                                  │

@@ -28,7 +28,7 @@ cargo install --path . --locked
 From a public Git checkout, select the release tag you want:
 
 ```sh
-cargo install --git https://github.com/Syavne/d-Persona --tag v0.1.1 --locked
+cargo install --git https://github.com/Syavne/d-Persona --tag v0.1.2 --locked
 ```
 
 Install the current release from crates.io:
@@ -158,10 +158,9 @@ it is withheld.
 - **Left**/**Right** move the composer caret, **Backspace** deletes before it, and
   **Esc** clears the input.
 - **Up**/**Down** scroll the history one line; **PageUp**/**PageDown** scroll half a
-  screen; **Home**/**End** jump to the top/bottom. The **mouse wheel** uses the same
-  line-scroll path in chat, help, and persona text views; F2 and the character picker
-  remain keyboard-only. With mouse capture active, hold Shift (or your terminal's
-  selection override) to select and copy text natively.
+  screen; **Home**/**End** jump to the top/bottom. Mouse input is not supported; use these
+  keyboard controls to scroll chat, help, and persona text views. F2 and the character
+  picker remain keyboard-only.
   Once the conversation outgrows the history box, its right edge carries a thumb: it shortens
   as the history grows, lengthens when you make the window taller, and slides as those keys
   move the view. It marks where the view is; the keys do the scrolling.

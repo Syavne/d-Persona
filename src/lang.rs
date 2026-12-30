@@ -369,11 +369,7 @@ pub const EN_US: Texts = Texts {
                 },
                 HelpRow {
                     keys: "Up / Down",
-                    action: "Scroll the history one line. The mouse wheel scrolls the same way.",
-                },
-                HelpRow {
-                    keys: "Mouse wheel",
-                    action: "Scroll history, help, or persona text. Hold Shift (or the terminal's selection override) to select and copy natively.",
+                    action: "Scroll the history one line.",
                 },
                 HelpRow {
                     keys: "PgUp / PgDn",
@@ -403,10 +399,6 @@ pub const EN_US: Texts = Texts {
                 HelpRow {
                     keys: "Backspace",
                     action: "Delete before the caret; pasted line breaks become spaces.",
-                },
-                HelpRow {
-                    keys: "Mouse wheel",
-                    action: "Ignored here; F2 remains keyboard-only.",
                 },
                 HelpRow {
                     keys: "Enter",
@@ -663,11 +655,7 @@ pub const ES_MX: Texts = Texts {
                 },
                 HelpRow {
                     keys: "Up / Down",
-                    action: "Desplaza el historial una línea. La rueda del ratón hace lo mismo.",
-                },
-                HelpRow {
-                    keys: "Mouse wheel",
-                    action: "Desplaza el historial, la ayuda o el personaje. Mantén Mayús (o la alternativa del terminal) para seleccionar y copiar.",
+                    action: "Desplaza el historial una línea.",
                 },
                 HelpRow {
                     keys: "PgUp / PgDn",
@@ -697,10 +685,6 @@ pub const ES_MX: Texts = Texts {
                 HelpRow {
                     keys: "Backspace",
                     action: "Borra antes del cursor; los saltos de línea pegados se convierten en espacios.",
-                },
-                HelpRow {
-                    keys: "Mouse wheel",
-                    action: "Ignorada aquí; F2 sigue siendo solo con teclado.",
                 },
                 HelpRow {
                     keys: "Enter",
@@ -1133,7 +1117,7 @@ mod tests {
                 "Ctrl-J / Shift-Enter",
                 "Left / Right",
                 "Paste",
-                "Mouse wheel",
+                "PgUp / PgDn",
                 "Backspace",
             ] {
                 assert!(help.contains(needle), "missing {needle}");

@@ -25,8 +25,8 @@ expression: "screen_text(&app, 100, 30)"
 │    │Left / Right                 Mueve el cursor del compositor.                            │    │
 │    │Paste                        Inserta el pegado con corchetes literalmente en el cursor; │    │
 │    │                             normaliza los saltos de línea.                             │    │
-│    │Up / Down                    Desplaza el historial una línea. La rueda del ratón hace lo│    │
-│    │                             mismo.                                                     │    │
+│    │Up / Down                    Desplaza el historial una línea.                           │    │
+│    │PgUp / PgDn                  Desplaza el historial media pantalla.                      │    │
 └────└ ↑↓ línea · PgUp/PgDn página · Home arriba · Esc cierra ────────────────────────────────┘────┘
 ╭Escribe un mensaje, Enter envía. Ctrl-J: nueva línea. Ctrl-C sale.────────────────────────────────╮
 │                                                                                                  │

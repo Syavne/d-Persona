@@ -100,9 +100,7 @@ F2 opens a popup editing a draft copy of the live settings:
   `bounded` on those rows.
 - The value scrolls with the caret horizontally when it is longer than the row.
   Bracketed paste inserts at the caret and turns line breaks into spaces in these
-  single-line fields. The mouse wheel is ignored here; F2 remains keyboard-only.
-  With mouse capture active, hold Shift (or the terminal's selection override) to
-  select and copy text natively.
+  single-line fields. F2 remains keyboard-only; mouse input is not supported.
 - **Enter** applies valid changes and closes; an invalid row stays open on that row with
   a localized error and no live config/agent/epoch change. **Esc** or a second **F2**
   drops the draft.

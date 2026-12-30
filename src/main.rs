@@ -18,9 +18,9 @@ use std::sync::atomic::{AtomicU8, Ordering as AtomicOrdering};
 use std::time::Instant;
 
 use crossterm::event::{
-    DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, Event, EventStream, KeyCode,
-    KeyEvent, KeyEventKind, KeyModifiers, KeyboardEnhancementFlags, MouseEvent, MouseEventKind,
-    PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
+    DisableBracketedPaste, EnableBracketedPaste, Event, EventStream, KeyCode, KeyEvent,
+    KeyEventKind, KeyModifiers, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
+    PushKeyboardEnhancementFlags,
 };
 use crossterm::execute;
 use crossterm::terminal::{
@@ -321,14 +321,13 @@ fn export_session(app: &mut App) {
     }
 }
 
-/// Terminal modes whose setup was attempted or whose defensive cleanup is needed.
-/// The panic hook and `Drop` can both run during unwind, so taking this mask makes
-/// cleanup one-shot and avoids duplicate cleanup writes.
+/// Terminal modes whose setup was attempted. The panic hook and `Drop` can both run
+/// during unwind, so taking this mask makes cleanup one-shot and avoids popping flags
+/// that this process never tried to push.
 const TERMINAL_RAW: u8 = 1 << 0;
 const TERMINAL_ALTERNATE: u8 = 1 << 1;
-const TERMINAL_MOUSE: u8 = 1 << 2;
-const TERMINAL_BRACKETED_PASTE: u8 = 1 << 3;
-const TERMINAL_KEYBOARD: u8 = 1 << 4;
+const TERMINAL_BRACKETED_PASTE: u8 = 1 << 2;
+const TERMINAL_KEYBOARD: u8 = 1 << 3;
 static TERMINAL_MODES: AtomicU8 = AtomicU8::new(0);
 
 /// Returns the terminal to its normal state when dropped, covering the normal,
@@ -356,11 +355,6 @@ fn restore_terminal_modes<W: io::Write>(stdout: &mut W, modes: u8) {
         && let Err(error) = execute!(stdout, DisableBracketedPaste)
     {
         eprintln!("warning: could not disable bracketed paste: {error}");
-    }
-    if modes & TERMINAL_MOUSE != 0
-        && let Err(error) = execute!(stdout, DisableMouseCapture)
-    {
-        eprintln!("warning: could not disable mouse capture: {error}");
     }
     if modes & TERMINAL_ALTERNATE != 0
         && let Err(error) = execute!(stdout, LeaveAlternateScreen)
@@ -450,12 +444,8 @@ fn write_terminal_setup<W: io::Write>(stdout: &mut W, modes: &AtomicU8) -> io::R
     modes.fetch_or(TERMINAL_ALTERNATE, AtomicOrdering::AcqRel);
     execute!(stdout, EnterAlternateScreen)?;
 
-    // Mouse capture is deliberately disabled: any-event SGR motion reports can
-    // flood the input stream, delay keyboard/resize handling, and leak into the
-    // shell after exit. Keep the cleanup bit so a pre-existing mouse mode is
-    // still disabled by TerminalGuard.
-    modes.fetch_or(TERMINAL_MOUSE, AtomicOrdering::AcqRel);
-
+    // Mouse capture is intentionally never enabled: terminals keep native text
+    // selection, and any-event SGR motion reports cannot flood stdin.
     modes.fetch_or(TERMINAL_BRACKETED_PASTE, AtomicOrdering::AcqRel);
     let _ = execute!(stdout, EnableBracketedPaste);
     // The enhanced keyboard protocol is best-effort: Ctrl-J remains the portable
@@ -827,7 +817,6 @@ where
                             None => {}
                         }
                     }
-                    Ok(Event::Mouse(mouse)) => handle_mouse(app, mouse),
                     Ok(Event::Paste(text)) => handle_paste(app, &text),
                     Ok(Event::Resize(width, height)) => {
                         terminal_width = width;
@@ -1691,25 +1680,6 @@ fn confirm_characters_dir(app: &mut App) {
     }
 }
 
-/// Apply a mouse wheel event to the view that owns the keyboard. Pickers deliberately
-/// remain keyboard-only; help and persona scroll their own text, and chat scrolls history.
-fn handle_mouse(app: &mut App, mouse: MouseEvent) {
-    let direction = match mouse.kind {
-        MouseEventKind::ScrollUp => Direction::Up,
-        MouseEventKind::ScrollDown => Direction::Down,
-        _ => return,
-    };
-    if app.help_screen().is_some() {
-        app.help_scroll_line(direction);
-    } else if app.config_screen().is_some() || app.char_screen().is_some() {
-        // F2 and F3 are pickers, not scrollable mouse surfaces.
-    } else if app.persona_screen().is_some() {
-        app.persona_scroll_line(direction);
-    } else {
-        app.scroll_line(direction);
-    }
-}
-
 /// Route literal paste to the focused editable field. Help, persona, and picker
 /// screens have no text caret, so paste there is intentionally inert.
 fn handle_paste(app: &mut App, text: &str) {
@@ -1804,8 +1774,7 @@ fn handle_key(app: &mut App, key: KeyEvent) -> Option<KeyOutcome> {
             Submit::Send(prompt) => Some(KeyOutcome::Send(prompt)),
             Submit::Quit | Submit::Empty => None,
         },
-        // The arrows move the history a line, which is also how a terminal's wheel arrives
-        // here; PageUp and PageDown are the coarse steps.
+        // The arrows move the history a line; PageUp and PageDown are the coarse steps.
         KeyCode::Up => {
             app.scroll_line(Direction::Up);
             None
@@ -2257,12 +2226,12 @@ mod tests {
         let mut output = Vec::new();
         restore_terminal_modes(
             &mut output,
-            TERMINAL_KEYBOARD | TERMINAL_BRACKETED_PASTE | TERMINAL_MOUSE | TERMINAL_ALTERNATE,
+            TERMINAL_KEYBOARD | TERMINAL_BRACKETED_PASTE | TERMINAL_ALTERNATE,
         );
         assert_eq!(
             String::from_utf8(output).expect("terminal cleanup writes UTF-8 ANSI"),
-            "\x1b[<1u\x1b[?2004l\x1b[?1006l\x1b[?1015l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?1049l",
-            "keyboard, paste, mouse, then alternate screen must be restored in reverse setup order"
+            "\x1b[<1u\x1b[?2004l\x1b[?1049l",
+            "keyboard, paste, then alternate screen must be restored in reverse setup order"
         );
 
         let mut output = Vec::new();
@@ -2290,11 +2259,6 @@ mod tests {
                 "mouse capture must stay disabled: {sequence:?}"
             );
         }
-        assert_ne!(
-            modes.load(AtomicOrdering::Acquire) & TERMINAL_MOUSE,
-            0,
-            "cleanup still disables a pre-existing mouse mode"
-        );
     }
 
     #[test]
@@ -2446,77 +2410,6 @@ mod tests {
         assert_eq!(app.scrollback(), usize::MAX);
         handle_key(&mut app, press(KeyCode::End));
         assert_eq!(app.scrollback(), 0);
-    }
-
-    #[tokio::test]
-    async fn mouse_wheel_scrolls_history() {
-        let mut terminal =
-            Terminal::new(TestBackend::new(100, 30)).expect("a test terminal builds");
-        let mut app = App::new();
-        for turn in 0..30 {
-            app.push_message(Role::User, format!("message {turn}"));
-        }
-        app.set_viewport_height(5);
-        let wheel = |kind| {
-            Event::Mouse(MouseEvent {
-                kind,
-                column: 10,
-                row: 10,
-                modifiers: KeyModifiers::NONE,
-            })
-        };
-        let events = vec![
-            Ok(wheel(MouseEventKind::ScrollUp)),
-            Ok(wheel(MouseEventKind::ScrollUp)),
-            Ok(wheel(MouseEventKind::ScrollDown)),
-            Ok(Event::Key(ctrl(KeyCode::Char('c')))),
-        ];
-        event_loop(&mut terminal, &mut app, echo_agent(), stream::iter(events))
-            .await
-            .expect("the loop runs to completion");
-        assert_eq!(app.scrollback(), 1, "two up and one down wheel events");
-
-        let mut help = App::new();
-        help.open_help();
-        handle_mouse(
-            &mut help,
-            MouseEvent {
-                kind: MouseEventKind::ScrollDown,
-                column: 0,
-                row: 0,
-                modifiers: KeyModifiers::NONE,
-            },
-        );
-        assert_eq!(help.help_screen().expect("help is open").offset(), 1);
-
-        let mut persona = App::new();
-        persona.open_persona();
-        handle_mouse(
-            &mut persona,
-            MouseEvent {
-                kind: MouseEventKind::ScrollDown,
-                column: 0,
-                row: 0,
-                modifiers: KeyModifiers::NONE,
-            },
-        );
-        assert_eq!(
-            persona.persona_screen().expect("persona is open").offset(),
-            1
-        );
-
-        let mut picker = App::new();
-        picker.open_config();
-        handle_mouse(
-            &mut picker,
-            MouseEvent {
-                kind: MouseEventKind::ScrollUp,
-                column: 0,
-                row: 0,
-                modifiers: KeyModifiers::NONE,
-            },
-        );
-        assert_eq!(picker.scrollback(), 0, "F2 stays keyboard-only");
     }
 
     #[test]

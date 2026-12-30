@@ -1,6 +1,6 @@
 [package]
 name = "d-persona"
-version = "0.1.1"
+version = "0.1.2"
 edition = "2024"
 # Edition 2024 is the floor this crate genuinely needs; the deps' own MSRVs sit above it.
 rust-version = "1.85"
