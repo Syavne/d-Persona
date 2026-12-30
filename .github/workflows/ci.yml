@@ -48,6 +48,10 @@ jobs:
       - name: Test
         run: cargo test --locked
 
+      # Verify the exact crate archive that a future cargo publish would upload.
+      - name: Check package
+        run: cargo package --locked
+
   image:
     name: Container image (${{ matrix.arch }})
     needs: test

@@ -1,10 +1,30 @@
 [package]
 name = "d-persona"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 # Edition 2024 is the floor this crate genuinely needs; the deps' own MSRVs sit above it.
 rust-version = "1.85"
 license = "ISC"
+description = "A minimal terminal chat UI for OpenAI-compatible AI agents"
+repository = "https://github.com/Syavne/d-Persona"
+documentation = "https://docs.rs/d-persona"
+readme = "README.md"
+keywords = ["terminal", "chat", "openai-compatible", "ratatui", "tui"]
+categories = ["command-line-utilities"]
+
+# Publish only the crate needed to build, test, and read the user documentation.
+# Local agent instructions and CI/Docker files stay in the repository. The two tracked
+# sample cards are test fixtures; ignored local cards are not included.
+include = [
+    "src/**",
+    "docs/**",
+    "characters/Chef.json",
+    "characters/Socratic Partner.md",
+    "Cargo.toml",
+    "Cargo.lock",
+    "README.md",
+    "LICENSE.md",
+]
 
 # The AGENTS.md gate, declared: bare `cargo clippy` now enforces the same set the
 # `-D warnings` form does, so forgetting the flag cannot let a lint through.

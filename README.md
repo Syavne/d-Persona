@@ -17,11 +17,44 @@ frame instead of a background: rounded corners, and while it takes your keystrok
 a cyan edge — the same cyan as your own label — that falls back to the ordinary dim
 frame whenever the configuration, characters, persona, or help screen is open.
 
+## Install
+
+Install from a local checkout:
+
+```sh
+cargo install --path . --locked
+```
+
+From a public Git checkout, select the release tag you want:
+
+```sh
+cargo install --git https://github.com/Syavne/d-Persona --tag v0.1.1 --locked
+```
+
+Install the current release from crates.io:
+
+```sh
+cargo install d-persona --locked
+```
+
+Cargo installs the executable in `~/.cargo/bin`; make sure that directory is on your `PATH`.
+The crate requires Rust 1.85 or newer. `cargo install` compiles from source rather than
+downloading a prebuilt binary.
+
+`cargo install` does not copy character cards into your working directory. The crate carries
+the tracked sample cards for its tests, but at runtime d-Persona looks for an `agents` or
+`characters` directory in the current working directory; set `DP_CHARACTERS_DIR` to use another
+directory.
+
 ## Run
+
+From a checkout, run:
 
 ```sh
 cargo run
 ```
+
+Or run the installed `d-persona` executable.
 
 ## Docker
 
