@@ -18,9 +18,9 @@ use std::sync::atomic::{AtomicU8, Ordering as AtomicOrdering};
 use std::time::Instant;
 
 use crossterm::event::{
-    DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, EnableMouseCapture, Event,
-    EventStream, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, KeyboardEnhancementFlags,
-    MouseEvent, MouseEventKind, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
+    DisableBracketedPaste, DisableMouseCapture, EnableBracketedPaste, Event, EventStream, KeyCode,
+    KeyEvent, KeyEventKind, KeyModifiers, KeyboardEnhancementFlags, MouseEvent, MouseEventKind,
+    PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
 };
 use crossterm::execute;
 use crossterm::terminal::{
@@ -321,9 +321,9 @@ fn export_session(app: &mut App) {
     }
 }
 
-/// Terminal modes whose setup was attempted. The panic hook and `Drop` can both run
-/// during unwind, so taking this mask makes cleanup one-shot and avoids popping flags
-/// that this process never tried to push.
+/// Terminal modes whose setup was attempted or whose defensive cleanup is needed.
+/// The panic hook and `Drop` can both run during unwind, so taking this mask makes
+/// cleanup one-shot and avoids duplicate cleanup writes.
 const TERMINAL_RAW: u8 = 1 << 0;
 const TERMINAL_ALTERNATE: u8 = 1 << 1;
 const TERMINAL_MOUSE: u8 = 1 << 2;
@@ -443,26 +443,37 @@ async fn run() -> Result<(), Box<dyn Error>> {
     event_loop(&mut terminal, &mut app, agent, EventStream::new()).await
 }
 
+/// Write the ANSI terminal modes without constructing the ratatui backend. The mode
+/// mask is supplied separately so setup can be tested with an in-memory writer instead
+/// of a tty.
+fn write_terminal_setup<W: io::Write>(stdout: &mut W, modes: &AtomicU8) -> io::Result<()> {
+    modes.fetch_or(TERMINAL_ALTERNATE, AtomicOrdering::AcqRel);
+    execute!(stdout, EnterAlternateScreen)?;
+
+    // Mouse capture is deliberately disabled: any-event SGR motion reports can
+    // flood the input stream, delay keyboard/resize handling, and leak into the
+    // shell after exit. Keep the cleanup bit so a pre-existing mouse mode is
+    // still disabled by TerminalGuard.
+    modes.fetch_or(TERMINAL_MOUSE, AtomicOrdering::AcqRel);
+
+    modes.fetch_or(TERMINAL_BRACKETED_PASTE, AtomicOrdering::AcqRel);
+    let _ = execute!(stdout, EnableBracketedPaste);
+    // The enhanced keyboard protocol is best-effort: Ctrl-J remains the portable
+    // newline even on terminals that ignore the push command.
+    modes.fetch_or(TERMINAL_KEYBOARD, AtomicOrdering::AcqRel);
+    let _ = execute!(
+        stdout,
+        PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)
+    );
+    Ok(())
+}
+
 fn init_terminal() -> io::Result<Terminal<CrosstermBackend<io::Stdout>>> {
     TERMINAL_MODES.store(0, AtomicOrdering::Release);
     TERMINAL_MODES.fetch_or(TERMINAL_RAW, AtomicOrdering::AcqRel);
     enable_raw_mode()?;
     let mut stdout = io::stdout();
-    TERMINAL_MODES.fetch_or(TERMINAL_ALTERNATE, AtomicOrdering::AcqRel);
-    execute!(stdout, EnterAlternateScreen)?;
-    // Mouse capture is optional on terminals without ANSI mouse support. A failed
-    // enable must not prevent the chat from starting; cleanup still tries to disable it.
-    TERMINAL_MODES.fetch_or(TERMINAL_MOUSE, AtomicOrdering::AcqRel);
-    let _ = execute!(stdout, EnableMouseCapture);
-    TERMINAL_MODES.fetch_or(TERMINAL_BRACKETED_PASTE, AtomicOrdering::AcqRel);
-    let _ = execute!(stdout, EnableBracketedPaste);
-    // The enhanced keyboard protocol is best-effort: Ctrl-J remains the portable
-    // newline even on terminals that ignore the push command.
-    TERMINAL_MODES.fetch_or(TERMINAL_KEYBOARD, AtomicOrdering::AcqRel);
-    let _ = execute!(
-        stdout,
-        PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)
-    );
+    write_terminal_setup(&mut stdout, &TERMINAL_MODES)?;
     Terminal::new(CrosstermBackend::new(stdout))
 }
 
@@ -2257,6 +2268,33 @@ mod tests {
         let mut output = Vec::new();
         restore_terminal_modes(&mut output, 0);
         assert!(output.is_empty(), "an empty mode mask writes nothing");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn terminal_setup_does_not_enable_mouse_capture() {
+        let modes = AtomicU8::new(0);
+        let mut output = Vec::new();
+        write_terminal_setup(&mut output, &modes).expect("terminal setup writes to a buffer");
+
+        let setup = String::from_utf8(output).expect("terminal setup writes UTF-8 ANSI");
+        for sequence in [
+            "\x1b[?1000h",
+            "\x1b[?1002h",
+            "\x1b[?1003h",
+            "\x1b[?1006h",
+            "\x1b[?1015h",
+        ] {
+            assert!(
+                !setup.contains(sequence),
+                "mouse capture must stay disabled: {sequence:?}"
+            );
+        }
+        assert_ne!(
+            modes.load(AtomicOrdering::Acquire) & TERMINAL_MOUSE,
+            0,
+            "cleanup still disables a pre-existing mouse mode"
+        );
     }
 
     #[test]
